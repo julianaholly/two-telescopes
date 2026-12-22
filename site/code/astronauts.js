@@ -50,14 +50,20 @@ function hear(m) { /* m: id, suit, view, ruler position, x and y. Nothing else i
   if (!m || typeof m.id !== 'string' || m.id === id) return;
   let c = crew.get(m.id); if (m.bye) { c && drop(m.id, c); return }
   if (![m.v, m.x, m.y].every(Number.isFinite)) return;
-  if (!c) { if (crew.size >= 24) return; const s = SUITS[Math.abs(m.s | 0) % SUITS.length]; c = { a: make(s, sky), b: make(s, rail), v: m.v, x: m.x, y: m.y, k: Math.random() * 9, tilt: 0 }; crew.set(m.id, c) }
+  if (!c) { if (crew.size >= 24) return; const s = SUITS[Math.abs(m.s | 0) % SUITS.length]; c = { a: make(s, sky), b: make(s, rail), v: m.v, x: m.x, y: m.y, k: Math.random() * 9, tilt: 0 }; crew.set(m.id, c); if (performance.now() - sent > 900) last = '', sent = -1e5 }
   c.to = { o: String(m.o), v: clamp(m.v, 0, 1), x: clamp(m.x, 0, 1), y: clamp(m.y, 0, 1) }; c.t = performance.now();
 }
 function drop(k, c) { c.a.remove(); c.b.remove(); crew.delete(k) }
 
 /* A connection only needs send(message). Each one calls hear() for what arrives */
-const links = []; let sent = 0, last = '';
-function tell(now) { if (!links.length || now - sent < 200) return; const w = where(), m = { id, s: suit, o: w.o, v: +w.v.toFixed(4), x: +me.x.toFixed(3), y: +me.y.toFixed(3) }, k = JSON.stringify(m); if (k === last && now - sent < 5000) return; sent = now; last = k; links.forEach(l => l.send(m)) }
+const links = []; let sent = -1e5, last = '', nearby = 0;
+/* Quick when someone is beside you, slow when they are far away, and slower as more people join */
+function tell(now) {
+  const n = crew.size + 1, gap = n < 2 ? 10000 : Math.max(nearby ? 250 : 1000, n * n * 16);
+  if (!links.length || now - sent < gap) return;
+  const w = where(), m = { id, s: suit, o: w.o, v: +w.v.toFixed(4), x: +me.x.toFixed(3), y: +me.y.toFixed(3) }, k = JSON.stringify(m);
+  if (k === last && now - sent < 10000) return; sent = now; last = k; links.forEach(l => l.send(m));
+}
 addEventListener('pagehide', () => links.forEach(l => l.send({ id, bye: 1 })));
 
 /* ---------- ?preview: pretend visitors, plus any other window you open with ?preview ---------- */
@@ -69,6 +75,29 @@ if (preview) {
     hear({ id: 'pretend' + c.i, s: c.s, o: w.o, v: clamp(v, 0, 1), x: .56 + .3 * Math.sin(t * .23 + c.i * 2.1), y: .46 + .22 * Math.sin(t * .31 + c.i * 1.7) }) }) }, 200);
 }
 
+/* ---------- real visitors, through Ably. Starts once someone moves, rests while the tab is hidden ---------- */
+if (!preview) {
+  let live = null, link = null, asked = 0;
+  /* a random number kept in this browser, so one person coming back is counted once. It says nothing about them */
+  const fresh = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+  let who = ''; try { who = localStorage.getItem('astronaut') || '' } catch {} if (!/^[a-f0-9]{16}$/.test(who)) { who = fresh(); try { localStorage.setItem('astronaut', who) } catch {} }
+  const pass = async () => { const r = await fetch('/crew-pass?c=' + who); const t = r.ok ? (await r.text()).trim() : ''; return /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t) ? t : '' };
+  const script = () => window.Ably ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'code/ably.min.js'; s.onload = ok; s.onerror = no; document.head.append(s) });
+  const start = async () => {
+    if (asked) return; asked = 1;
+    try {
+      let first = await pass(); if (!first) return; await script();
+      live = new Ably.Realtime({ echoMessages: false, logLevel: 0, authCallback: (_, done) => { const t = first; first = ''; t ? done(null, t) : pass().then(p => done(p ? null : 'no pass', p || null), e => done(String(e), null)) } });
+      const ch = live.channels.get('two-telescopes'); link = { send: m => { if (live.connection.state === 'connected') ch.publish('at', m).catch(() => {}) } };
+      live.connection.on('connected', () => { last = ''; sent = -1e5; if (!links.includes(link)) links.push(link) });
+      ch.subscribe('at', m => hear(m.data)).catch(() => {});
+    } catch { /* the journey carries on without company */ }
+  };
+  ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(e => addEventListener(e, () => { if (!asked) setTimeout(start, 1500) }, { once: true, passive: true }));
+  let rest; document.addEventListener('visibilitychange', () => { if (!live) return; clearTimeout(rest);
+    if (document.hidden) { link.send({ id, bye: 1 }); rest = setTimeout(() => live.close(), 20000) } else { last = ''; sent = -1e5; if (live.connection.state !== 'connected') live.connect() } });
+}
+
 let was = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - was) / 1000); was = now;
@@ -76,12 +105,12 @@ function frame(now) {
   lean += ((calm ? 0 : clamp(vx * .018, -24, 24)) - lean) * Math.min(1, dt * 9); push = Math.max(push - dt * 3, sp > 260 ? 1 : 0);
   mySvg.style.transform = `rotate(${(-38 + lean).toFixed(1)}deg) scale(1.15)`; my.classList.toggle('go', push > .3 && !calm);
   if (crew.size) { const w = where(), W = innerWidth, H = innerHeight, e = 1 - Math.exp(-dt * 6), R = rail.clientWidth; let n = 0;
-    crew.forEach((c, k) => { if (now - c.t > 15000) return drop(k, c); const T = c.to, ox = c.x; c.v += (T.v - c.v) * e; c.x += (T.x - c.x) * e; c.y += (T.y - c.y) * e;
+    crew.forEach((c, k) => { if (now - c.t > 25000) return drop(k, c); const T = c.to, ox = c.x; c.v += (T.v - c.v) * e; c.x += (T.x - c.x) * e; c.y += (T.y - c.y) * e;
       /* people at the same moment float in your view. As you pull ahead, they drift back and fade */
       const d = c.v - w.v, near = T.o === w.o ? clamp(1.6 - Math.abs(d) / .02, 0, 1) : 0, show = near && n++ < 12 ? near : 0;
       c.a.style.opacity = show; c.b.style.opacity = T.o === w.o ? 1 : 0;
       if (show) { c.tilt += (clamp((c.x - ox) * W * 1.6, -22, 22) - c.tilt) * e; const bob = calm ? 0 : Math.sin(now / 900 + c.k) * 5; c.a.style.transform = `translate(${c.x * W + d * W * 14}px,${c.y * H + bob}px)`; c.a.firstElementChild.style.transform = `rotate(${(-20 + c.tilt).toFixed(1)}deg) scale(.8)`; c.a.classList.toggle('go', Math.abs(c.x - ox) * W > 1.2 && !calm) }
-      c.b.style.transform = `translateX(${c.v * R}px)` }) }
+      c.b.style.transform = `translateX(${c.v * R}px)` }); nearby = n } else nearby = 0;
   tell(now); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
