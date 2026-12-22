@@ -82,12 +82,12 @@ if (!preview) {
   const fresh = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
   let who = ''; try { who = localStorage.getItem('astronaut') || '' } catch {} if (!/^[a-f0-9]{16}$/.test(who)) { who = fresh(); try { localStorage.setItem('astronaut', who) } catch {} }
   const pass = async () => { const r = await fetch('/crew-pass?c=' + who); const t = r.ok ? (await r.text()).trim() : ''; return /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t) ? t : '' };
-  const script = () => window.Ably ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'code/ably.min.js'; s.onload = ok; s.onerror = no; document.head.append(s) });
+  const script = () => window.AblyPubSub ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'code/ably.min.js'; s.onload = ok; s.onerror = no; document.head.append(s) });
   const start = async () => {
     if (asked) return; asked = 1;
     try {
       let first = await pass(); if (!first) return; await script();
-      live = new Ably.Realtime({ echoMessages: false, logLevel: 0, authCallback: (_, done) => { const t = first; first = ''; t ? done(null, t) : pass().then(p => done(p ? null : 'no pass', p || null), e => done(String(e), null)) } });
+      live = AblyPubSub.createClient({ echoMessages: false, logLevel: 0, authCallback: (_, done) => { const t = first; first = ''; t ? done(null, t) : pass().then(p => done(p ? null : 'no pass', p || null), e => done(String(e), null)) } });
       const ch = live.channels.get('two-telescopes'); link = { send: m => { if (live.connection.state === 'connected') ch.publish('at', m).catch(() => {}) } };
       live.connection.on('connected', () => { last = ''; sent = -1e5; if (!links.includes(link)) links.push(link) });
       ch.subscribe('at', m => hear(m.data)).catch(() => {});

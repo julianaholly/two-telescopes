@@ -16,4 +16,4 @@ Other people appear as astronauts through [Ably](https://ably.com). `netlify/fun
 
 Models, maps, pictures and facts come mainly from NASA and its partners. NASA does not endorse this piece. The full list is on the site under "Credits and sources".
 
-3D: [three.js](https://threejs.org), MIT licence. Live positions: Ably's JavaScript library, Apache 2.0 licence. Typeface: Sora, SIL Open Font License. The licences are included next to their files.
+3D: [three.js](https://threejs.org), MIT licence. Live positions: Ably's device library (`@ably/pubsub-device` 3.4.1), Apache 2.0 licence. Typeface: Sora, SIL Open Font License. The licences are included next to their files.
