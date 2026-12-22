@@ -23,7 +23,7 @@ css.textContent = `.astro{position:fixed;left:0;top:0;pointer-events:none;will-c
 @media(prefers-reduced-motion:no-preference){.legs{animation:kick 1.9s ease-in-out infinite alternate;transform-origin:-9px 37px}@keyframes kick{from{transform:rotate(-5deg)}to{transform:rotate(7deg)}}}
 html.fly,html.fly *{cursor:none!important}html.fly dialog,html.fly dialog *{cursor:auto!important}html.fly dialog :is(a,button){cursor:pointer!important}
 #crew{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-#rail{position:absolute;left:11px;right:11px;top:0;height:0;pointer-events:none}
+#rail{position:absolute;left:7px;right:7px;top:0;height:0;pointer-events:none}
 #rail .astro{position:absolute}#rail .astro svg{transform:translate(5px,0) scale(.4)}
 #pre{position:fixed;left:max(4vw,20px);top:20px;z-index:5;background:#0009;border-radius:20px;padding:6px 14px;font-size:13px}@media(max-width:760px){#pre{top:44%;left:10px}}`;
 document.head.append(css);
