@@ -62,7 +62,7 @@ function tell(now) {
   const n = crew.size + 1, gap = n < 2 ? 10000 : Math.max(nearby ? 250 : 1000, n * n * 16);
   if (!links.length || now - sent < gap) return;
   const w = where(), m = { id, s: suit, o: w.o, v: +w.v.toFixed(4), x: +me.x.toFixed(3), y: +me.y.toFixed(3) }, k = JSON.stringify(m);
-  if (k === last && now - sent < 10000) return; sent = now; last = k; links.forEach(l => l.send(m));
+  if (k === last && now - sent < (n < 2 ? 10000 : 5000)) return; sent = now; last = k; links.forEach(l => l.send(m));
 }
 addEventListener('pagehide', () => links.forEach(l => l.send({ id, bye: 1 })));
 
@@ -87,7 +87,7 @@ if (!preview) {
     if (asked) return; asked = 1;
     try {
       let first = await pass(); if (!first) return; await script();
-      live = AblyPubSub.createClient({ echoMessages: false, logLevel: 0, authCallback: (_, done) => { const t = first; first = ''; t ? done(null, t) : pass().then(p => done(p ? null : 'no pass', p || null), e => done(String(e), null)) } });
+      live = AblyPubSub.createClient({ closeOnUnload: false /* or it hangs up before our goodbye is sent */, echoMessages: false, logLevel: 0, authCallback: (_, done) => { const t = first; first = ''; t ? done(null, t) : pass().then(p => done(p ? null : 'no pass', p || null), e => done(String(e), null)) } });
       const ch = live.channels.get('two-telescopes'); link = { send: m => { if (live.connection.state === 'connected') ch.publish('at', m).catch(() => {}) } };
       live.connection.on('connected', () => { last = ''; sent = -1e5; if (!links.includes(link)) links.push(link) });
       ch.subscribe('at', m => hear(m.data)).catch(() => {});
@@ -105,7 +105,7 @@ function frame(now) {
   lean += ((calm ? 0 : clamp(vx * .018, -24, 24)) - lean) * Math.min(1, dt * 9); push = Math.max(push - dt * 3, sp > 260 ? 1 : 0);
   mySvg.style.transform = `rotate(${(-38 + lean).toFixed(1)}deg) scale(1.15)`; my.classList.toggle('go', push > .3 && !calm);
   if (crew.size) { const w = where(), W = innerWidth, H = innerHeight, e = 1 - Math.exp(-dt * 6), R = rail.clientWidth; let n = 0;
-    crew.forEach((c, k) => { if (now - c.t > 25000) return drop(k, c); const T = c.to, ox = c.x; c.v += (T.v - c.v) * e; c.x += (T.x - c.x) * e; c.y += (T.y - c.y) * e;
+    crew.forEach((c, k) => { if (now - c.t > 12000) return drop(k, c); const T = c.to, ox = c.x; c.v += (T.v - c.v) * e; c.x += (T.x - c.x) * e; c.y += (T.y - c.y) * e;
       /* people at the same moment float in your view. As you pull ahead, they drift back and fade */
       const d = c.v - w.v, near = T.o === w.o ? clamp(1.6 - Math.abs(d) / .02, 0, 1) : 0, show = near && n++ < 12 ? near : 0;
       c.a.style.opacity = show; c.b.style.opacity = T.o === w.o ? 1 : 0;
