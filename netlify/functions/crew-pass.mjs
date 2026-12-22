@@ -3,12 +3,12 @@
 import { createHmac } from 'node:crypto';
 
 const b64 = v => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
-const reply = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+const reply = (body, status = 200, key = 'ok') => new Response(body, { status, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-crew-key': key } });
 
 export default async req => {
   if (req.headers.get('sec-fetch-site') === 'cross-site') return reply('', 403);
   const key = (process.env.ABLY_API_KEY || '').trim(), cut = key.indexOf(':');
-  if (cut < 1) return reply(''); // no key yet: the site works, just without other visitors
+  if (cut < 1 || cut === key.length - 1) return reply('', 200, key ? 'incomplete' : 'missing'); // the site still works, just without other visitors
   const who = new URL(req.url).searchParams.get('c') || '';
   if (!/^[a-z0-9]{8,24}$/.test(who)) return reply('', 400);
   const now = Math.floor(Date.now() / 1000);
