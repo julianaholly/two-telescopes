@@ -14,7 +14,7 @@ export default async req => {
   const now = Math.floor(Date.now() / 1000);
   const text = b64({ typ: 'JWT', alg: 'HS256', kid: key.slice(0, cut) }) + '.' + b64({
     iat: now, exp: now + 3600, 'x-ably-clientId': who,
-    'x-ably-capability': JSON.stringify({ 'two-telescopes': ['publish', 'subscribe'] }),
+    'x-ably-capability': JSON.stringify({ 'two-telescopes': ['publish', 'message-subscribe'] }),
     'ably.limits.publish.perAttachment.maxRate.*': 6,
   });
   return reply(text + '.' + createHmac('sha256', key.slice(cut + 1)).update(text).digest('base64url'));
