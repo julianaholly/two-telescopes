@@ -36,7 +36,7 @@
 }
 :root{color-scheme:dark;--ink:#fff;--hot:#ffd9a0;--panel:#0b1530}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden;background:#02040c;color:var(--ink);font:400 16px/1.5 Sora,system-ui,sans-serif}
+html,body{overscroll-behavior:none;touch-action:none;height:100%;margin:0;overflow:hidden;background:#02040c;color:var(--ink);font:400 16px/1.5 Sora,system-ui,sans-serif}
 #ba,#gl{position:fixed;inset:0;width:100%;height:100%}
 #ba{background:linear-gradient(#01020acc,#030a1fd0 60%,#06183ce6),url(images/sky.jpg) 0 0/auto 100% repeat-x;right:auto;will-change:transform}
 #bb{position:fixed;inset:-40px;background:linear-gradient(#01020acc,#030a1fd0 60%,#06183ce6),url(images/core.jpg) 60% 40%/150% auto;filter:blur(16px);opacity:0;pointer-events:none}
@@ -85,7 +85,7 @@ nav button[aria-pressed=true]{background:#fff;color:#0a0f1e}#snd{display:flex;al
 #note button:hover{text-decoration:underline;text-underline-offset:4px}#note button{border:0;background:none;color:var(--hot);font:inherit;padding:12px 8px;margin:-12px -8px;white-space:nowrap;flex:none;cursor:pointer}
 #wait{position:fixed;inset:auto 0 45%;text-align:center;z-index:4;margin:0}
 /* credits */
-#plan{position:fixed;inset:0;z-index:20;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#08122e;color:#fff;overflow-y:auto}
+#plan{touch-action:pan-y;overscroll-behavior:contain;position:fixed;inset:0;z-index:20;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#08122e;color:#fff;overflow-y:auto}
 #plan .in{padding:28px max(4vw,20px) 48px}#plan h2{font-weight:300;font-size:clamp(32px,4vw,52px);line-height:1.05;letter-spacing:-.03em;margin:0 60px 12px 0}
 #plan h3{font-size:20px;font-weight:600;line-height:1.25;margin:0 0 8px}#plan p{margin:0 0 10px;max-width:66ch}
 .x{position:fixed;right:max(4vw,16px);top:18px;z-index:2;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:#0a0f1e;font:600 15px Sora,sans-serif;cursor:pointer}
@@ -603,7 +603,7 @@ function show(id,b){if(active===b)return;active?.classList.remove('on');active=b
 const label=()=>{act.style.display=main(opt)&&(opt!=='fly'||!leg)?'none':'';act.textContent=opt==='fly'?'Send a beam of light':play?'Pause':'Play'};
 function set(o,at0=0){goal=p=at0;said='';inkT=0;beam=0;$('#beam').style.width=0;leg=Math.max(0,WAY.findIndex(w=>w[0]===o));seg(o)}
 function seg(o){opt=o;const at0=goal;spin=vel=0;show();play=o!=='fly'&&o!=='dis'&&o!=='fix'&&!calm&&!at0;if(o==='dis')D.load();if(o==='fix')B.load();if(o==='sky')Y.load();$('#end').className=o;if(o==='rom'&&calm)goal=p=stop.rom;label();
-  cam.near=o==='fly'?.4:.1;cam.far=o==='fly'?30000:900;cam.updateProjectionMatrix();go.setAttribute('aria-label',VIEW[o].l);$('#note span').textContent=VIEW[o].n;
+  cam.near=o==='fly'?.4:.1;cam.far=o==='fly'?30000:900;cam.updateProjectionMatrix();go.setAttribute('aria-label',VIEW[o].l);$('#note span').textContent=say(VIEW[o].n);
   document.querySelectorAll('nav [data-o]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===(main(o)?'fly':o)));
   const on=(i,x)=>WAY[i][4]+(WAY[i][5]-WAY[i][4])*x,jn=[[0,'Hubble'],[on(1,.55),'Repair'],[on(2,F.moonAt),'Moon'],[on(2,1),'Roman'],[on(3,.6),'Wider view'],...D.list.map((e,i)=>[on(5,D.mid(i)),e.n]),[1,'All 7']];
   const tk={fly:jn,fix:jn,sky:jn,dis:jn,hub:[[0,'Start'],[.5,'Halfway'],[1,'One lap']],rom:[[0,'Launch'],[Q.L2/Q.T,innerWidth<760?'':'In orbit'],[stop.rom,'Today'],[1,dateOf(Q.T).replace(/ \d+,/,'')]]}[o];
@@ -618,14 +618,24 @@ const plan=$('#plan');$('#open').onclick=()=>plan.showModal();$('#shut').onclick
 addEventListener('wheel',e=>{if(plan.open)return;e.preventDefault();move((Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode?16:1)/(main(opt)?WAY[leg][3]:5000))},{passive:false});
 addEventListener('keydown',e=>{if(plan.open||e.target===go)return;const k=opt==='fly'?.0125:opt==='dis'?.018:opt==='fix'?.02:.025;if(e.key==='ArrowRight')move(k);if(e.key==='ArrowLeft')move(-k)});
 const cv=$('#gl'),ray=new T.Raycaster();
-cv.onpointerdown=e=>{drag=[e.clientX,e.pointerType];cv.setPointerCapture(e.pointerId);if(e.pointerType!=='mouse')show()};
-cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>show();
-cv.onpointermove=e=>{mx=e.clientX/innerWidth*2-1;my=1-e.clientY/innerHeight*2;
-  if(drag){const d=e.clientX-drag[0];drag[0]=e.clientX;if(drag[1]==='mouse'||opt==='hub'||opt==='rom'){spin+=d*.008;vel=d*.4}else move(-d/innerWidth*(opt==='sky'?(Y.end>.9&&p<1.04&&e.clientY>innerHeight*.25?.03:.14):opt!=='fix'?.09:B.end>.9&&p<1.09&&e.clientY>innerHeight*.35?.04:.14));return}
+/* how far one swipe travels. Slower while a finger is exploring a picture */
+const slow=y=>opt==='sky'?Y.end>.9&&p<1.04&&y>innerHeight*.25:opt==='fix'&&B.end>.9&&p<1.09&&y>innerHeight*.35,rate=y=>!main(opt)?.3:opt==='sky'?(slow(y)?.075:.14):opt==='fix'?(slow(y)?.075:.14):opt==='dis'||leg===4?.06:.09;
+/* touch: up and down travels, sideways looks around. It works from anywhere except the menu, the ruler and Credits */
+let tp=null;
+addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||tp||plan.open||e.target.closest('nav,#rule,#ticks,dialog'))return;tp={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,v:0,way:''};if(!e.target.closest('#spots'))show()});
+addEventListener('pointermove',e=>{if(!tp||e.pointerId!==tp.id)return;mx=e.clientX/innerWidth*2-1;my=1-e.clientY/innerHeight*2;const dx=e.clientX-tp.x,dy=e.clientY-tp.y,ms=e.timeStamp-tp.t;
+  if(!tp.way){if(Math.hypot(dx,dy)<8)return;tp.way=Math.abs(dx)>Math.abs(dy)*1.2?'look':'go';drag=[e.clientX,'touch']}
+  tp.x=e.clientX;tp.y=e.clientY;tp.t=e.timeStamp;if(tp.way==='look'){spin+=dx*.008;vel=dx*.4;return}
+  move(-dy/400*rate(e.clientY));if(ms>0)tp.v=mix(tp.v,dy/ms,.4)});
+const lift=e=>{if(!tp||e.pointerId!==tp.id)return;/* a flick keeps gliding a little */if(e.type==='pointerup'&&tp.way==='go'&&e.timeStamp-tp.t<60&&!slow(e.clientY))move(-clamp(tp.v,-2.5,2.5)*160/400*rate(e.clientY));tp=drag=null};addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
+cv.onpointerdown=e=>{if(e.pointerType==='touch')return;drag=[e.clientX,e.pointerType];cv.setPointerCapture(e.pointerId);if(e.pointerType!=='mouse')show()};
+cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerType!=='touch')drag=null};cv.onpointerleave=()=>show();
+cv.onpointermove=e=>{if(e.pointerType==='touch')return;mx=e.clientX/innerWidth*2-1;my=1-e.clientY/innerHeight*2;
+  if(drag){const d=e.clientX-drag[0];drag[0]=e.clientX;if(drag[1]==='mouse'||opt==='hub'||opt==='rom'){spin+=d*.008;vel=d*.4}else move(-d/innerWidth*rate(e.clientY));return}
   ray.setFromCamera({x:mx,y:my},cam);if(opt==='dis'||opt==='fix'||opt==='sky'){show();return}const S=SC[opt],hit=opt==='fly'&&(F.c>.05||F.full>.02)?null:ray.intersectObjects(opt==='fly'?[F.h,F.r,F.m,F.e.ball]:opt==='hub'?[H.h,H.e.ball]:[Q.r,Q.m,Q.e.ball],true)[0],id=hit?.object.userData.id,s=id&&S.spots.find(x=>x[0]===id);show(id,s?s.b:null)};
 /* names the stop you are at on the ruler */
 let hereI=-1,hereE=null;
-function here(){const T=$('#ticks');if(T.className!=='many'){hereE=null;return}const v=go.value/1e4,L=T.children,i=opt==='fix'?1:opt==='sky'?4:opt==='dis'?(D.full>.5?L.length-1:5+D.i):leg===0?0:v<(+L[2].dataset.x+ +L[3].dataset.x)/2?2:3;
+function here(){const T=$('#ticks');if(T.className!=='many'){hereE=null;return}const v=go.value/1e4,L=T.children,i=opt==='fix'?1:opt==='sky'?4:opt==='dis'?(D.full>.5?L.length-1:5+D.i):leg===0?0:leg===4?4:v<(+L[2].dataset.x+ +L[3].dataset.x)/2?2:3;
   if(i===hereI&&hereE===L[i])return;hereI=i;hereE=L[i];for(const e of L)e.classList.toggle('now',e===hereE)}
 function count(){
   if(opt==='fly'){const km=Math.min(NOW,F.km(F.X));txt('#n1',nf(km)+' km');txt('#l1','from Earth');txt('#n2',light(km));txt('#l2','for light to get here');txt('#n3',km<6371?'Less than 1':nf(km/12742));txt('#l3','Earths side by side');go.value=(leg===2?mix(WAY[2][4],WAY[2][5],(km-HUB)/(NOW-HUB)):mix(WAY[leg][4],WAY[leg][5],clamp((p-WAY[leg][1])/(WAY[leg][2]-WAY[leg][1]),0,1)))*10000;return}
@@ -637,7 +647,8 @@ function count(){
   go.value=(main(opt)?mix(WAY[leg][4],WAY[leg][5],Math.min(p,1)):p)*10000}
 /* words come into focus one after another, and drift out of focus the same way */
 let bits=[],inkT=0;
-function write(h,q){const cut=s=>s.split(' ').map(w=>`<i>${w}</i>`).join(' ');$('#h').innerHTML=cut(h);$('#p').innerHTML=cut(q);bits=[...document.querySelectorAll('.say i')];bits.forEach(b=>b.v=-1);said=h}
+const touch=matchMedia('(hover:none) and (pointer:coarse)'),say=s=>touch.matches?s.replace('Scroll to','Swipe up to').replace('Drag to look','Drag sideways to look'):s;
+function write(h,q){q=say(q);const cut=s=>s.split(' ').map(w=>`<i>${w}</i>`).join(' ');$('#h').innerHTML=cut(h);$('#p').innerHTML=cut(q);bits=[...document.querySelectorAll('.say i')];bits.forEach(b=>b.v=-1);said=h}
 function ink(i,o){const n=bits.length,W=6;bits.forEach((b,j)=>{const a=clamp((i*(n+W)-j)/W,0,1),z=clamp((o*(n+W)-j)/W,0,1),v=Math.round(a*(1-z)*100)/100;if(b.v===v)return;b.v=v;b.style.opacity=v;b.style.filter=calm||v===1?'none':`blur(${((1-v)*9).toFixed(1)}px)`;b.style.transform=calm||v===1?'none':`translateX(${z>0?-(z*14):(1-a)*14}px)`})}
 function talk(dt){inkT+=dt;if(!SC[opt].ch){if(said!==VIEW[opt].h){write(VIEW[opt].h,VIEW[opt].p);inkT=0}ink(calm?1:inkT/1.3,0);return}
   const c=SC[opt].ch.find(c=>p>=c[0]&&p<c[1]),e=$('#end'),last=opt==='dis'&&c===SC[opt].ch.at(-1);if(!c){ink(0,0)}else{if(said!==c[2]){write(c[2],c[3]);inkT=0}const L=(last?1:c[1])-c[0];ink(c[0]?clamp((p-c[0])/(L*(last?.5:.3)),0,1):calm?1:inkT/1.4,last?0:clamp((p-c[1]+L*.25)/(L*.25),0,1))}
