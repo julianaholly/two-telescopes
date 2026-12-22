@@ -1,0 +1,5 @@
+# Netlify reads this file by itself. "site" is the folder it puts online.
+# The command writes your real web address into the page, so link previews can find the share image.
+[build]
+  publish = "site"
+  command = "sed -i \"s#content=\\\"images/share.jpg#content=\\\"${URL}/images/share.jpg#\" site/index.html"
